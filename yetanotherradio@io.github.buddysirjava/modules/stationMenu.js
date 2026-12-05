@@ -9,7 +9,7 @@ import { stationDisplayName, resolveStationGIcon } from '../radioUtils.js';
 const STATION_LABEL_MAX_WIDTH = '18em';
 
 function _stationIcon(station) {
-    return resolveStationGIcon(station.favicon) || 'audio-x-generic-symbolic';
+    return resolveStationGIcon(station.favicon, { allowRemote: true }) || 'audio-x-generic-symbolic';
 }
 
 function _styleLabel(item) {

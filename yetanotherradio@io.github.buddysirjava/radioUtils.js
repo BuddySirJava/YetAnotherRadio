@@ -729,13 +729,15 @@ export function isStationIconAvailable(favicon) {
     return /^(https?):\/\//i.test(favicon);
 }
 
-export function resolveStationGIcon(favicon) {
+export function resolveStationGIcon(favicon, { allowRemote = false } = {}) {
     if (!favicon || !isStationIconAvailable(favicon))
         return null;
 
-    // Gio.FileIcon + remote http(s) URIs can SIGSEGV the GTK prefs process via gvfs.
-    // Only wrap local paths; remote logos still validate via isStationIconAvailable.
-    if (/^(https?):\/\//i.test(favicon))
+    // Gio.FileIcon + remote http(s) URIs can SIGSEGV the GTK prefs process via gvfs,
+    // so the prefs process must stick to local paths. The GNOME Shell process
+    // (St.Icon) handles remote file icons safely, so it may opt in via allowRemote
+    // to keep showing radio-browser station logos.
+    if (/^(https?):\/\//i.test(favicon) && !allowRemote)
         return null;
 
     const file = stationIconFile(favicon);

@@ -462,8 +462,10 @@ export function updateMetadataDisplay(settings, metadataItem, nowPlaying, curren
         metadataItem._qualityLabel.visible = false;
     }
 
-    const artIcon = resolveStationGIcon(currentMetadata.albumArt) ||
-        resolveStationGIcon(nowPlaying?.favicon);
+    // Shell process (St.Icon) renders remote http(s) favicons safely,
+    // so opt in to restore the now-playing station logo.
+    const artIcon = resolveStationGIcon(currentMetadata.albumArt, { allowRemote: true }) ||
+        resolveStationGIcon(nowPlaying?.favicon, { allowRemote: true });
     if (artIcon) {
         metadataItem._thumbnail.gicon = artIcon;
         metadataItem._thumbnail.icon_size = METADATA_ICON_SIZE;
