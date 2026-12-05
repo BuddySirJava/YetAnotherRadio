@@ -8,7 +8,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { loadStations, saveStations, stationDisplayName } from '../radioUtils.js';
-import { parseMetadataTags, queryPlayerTags } from './metadataDisplay.js';
+import { initGst, volumeFromSettings } from '../gstHelpers.js';
+import { parseMetadataTags, queryPlayerTags, mergeStreamMetadata } from './metadataDisplay.js';
 
 const ShellVersion = parseFloat(Config.PACKAGE_VERSION);
 const GST_PLAY_FLAG_BUFFERING = Gst.PlayFlags?.BUFFERING ?? (1 << 8);
@@ -76,12 +77,6 @@ export default class PlaybackManager {
     _emit(event, ...args) {
         this._callbacks[event]?.(...args);
         (this._listeners[event] || []).forEach(fn => fn(...args));
-    }
-
-    _initGst() {
-        if (!Gst.is_initialized()) {
-            Gst.init([]);
-        }
     }
 
     _waitForNullState() {
@@ -306,15 +301,14 @@ export default class PlaybackManager {
     _ensurePlayer() {
         if (this._player) return;
 
-        this._initGst();
+        initGst();
 
         this._player = Gst.ElementFactory.make('playbin3', 'radio-player');
         if (!this._player) {
             throw new Error('GStreamer playbin3 plugin missing');
         }
 
-        const volume = (this._settings.get_int('volume') ?? 100) / 100.0;
-        this._player.set_volume(GstAudio.StreamVolumeFormat.CUBIC, volume);
+        this._player.set_volume(GstAudio.StreamVolumeFormat.CUBIC, volumeFromSettings(this._settings));
 
         const fakeVideoSink = Gst.ElementFactory.make('fakesink', 'fake-video-sink');
         this._player.set_property('video-sink', fakeVideoSink);
@@ -333,15 +327,7 @@ export default class PlaybackManager {
         if (!metadata)
             return;
 
-        if (metadata.title)
-            this._currentMetadata.title = metadata.title;
-        if (metadata.artist)
-            this._currentMetadata.artist = metadata.artist;
-        if (metadata.albumArt)
-            this._currentMetadata.albumArt = metadata.albumArt;
-        if (metadata.bitrate)
-            this._currentMetadata.bitrate = metadata.bitrate;
-
+        mergeStreamMetadata(this._currentMetadata, metadata);
         this._emit('onMetadataUpdate');
     }
 
@@ -393,8 +379,7 @@ export default class PlaybackManager {
             this._waitForNullState();
             this._player.set_property('uri', station.url);
 
-            const vol = (this._settings.get_int('volume') ?? 100) / 100;
-            this._player.set_volume(GstAudio.StreamVolumeFormat.CUBIC, vol);
+            this._player.set_volume(GstAudio.StreamVolumeFormat.CUBIC, volumeFromSettings(this._settings));
 
             this._player.set_state(Gst.State.PLAYING);
 

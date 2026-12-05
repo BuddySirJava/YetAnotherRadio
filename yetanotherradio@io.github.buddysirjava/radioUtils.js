@@ -15,6 +15,14 @@ export const STORAGE_PATH = GLib.build_filenamev([
     'stations.json',
 ]);
 
+export const STATION_ICONS_DIR = GLib.build_filenamev([
+    GLib.get_user_state_dir(),
+    'yetanotherradio',
+    'icons',
+]);
+
+const STATION_LOGO_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico'];
+
 export function getDefaultRecordingsDir() {
     return GLib.build_filenamev([
         GLib.get_user_state_dir(),
@@ -65,12 +73,6 @@ export function ensureStorageFile() {
 export async function loadStations() {
     try {
         ensureStorageFile();
-    } catch (error) {
-        logError(error, 'Failed to ensure storage file');
-        return [];
-    }
-
-    try {
         const file = Gio.File.new_for_path(STORAGE_PATH);
         const [success, contents] = await new Promise((resolve, reject) => {
             file.load_contents_async(null, (obj, res) => {
@@ -91,7 +93,7 @@ export async function loadStations() {
             return [];
         return parsed
             .filter(station => typeof station === 'object' && station)
-            .map(_sanitizeStation);
+            .map(_sanitizeLibraryItem);
     } catch (error) {
         logError(error, 'Failed to load stations');
         if (error.code === Gio.IOErrorEnum.NOT_FOUND || error.code === GLib.IOErrorEnum.NOT_FOUND) {
@@ -103,17 +105,17 @@ export async function loadStations() {
 }
 
 export function saveStations(stations) {
-    try {
-        ensureStorageFile();
-    } catch (error) {
-        logError(error, 'Failed to ensure storage file');
-        throw error;
-    }
-
+    ensureStorageFile();
     try {
         const sanitized = stations
-            .filter(station => station?.uuid && station?.url)
-            .map(_sanitizeStation);
+            .filter(item => {
+                if (!item?.uuid)
+                    return false;
+                if (isFolder(item))
+                    return Boolean(item.name);
+                return Boolean(item.url);
+            })
+            .map(_sanitizeLibraryItem);
         const json = JSON.stringify(sanitized, null, 2);
         GLib.file_set_contents(STORAGE_PATH, json);
         return sanitized;
@@ -130,6 +132,131 @@ export function stationDisplayName(station) {
     const base = station?.name?.trim() || station?.url || _('Unnamed station');
     const country = station?.countrycode ? ` (${station.countrycode})` : '';
     return `${base}${country}`;
+}
+
+export function isFolder(item) {
+    return item?.type === 'folder';
+}
+
+export function isStation(item) {
+    return Boolean(item) && !isFolder(item);
+}
+
+export function generateFolderUuid() {
+    return `folder-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+}
+
+export function createFolder(name) {
+    return {
+        type: 'folder',
+        uuid: generateFolderUuid(),
+        name: name?.trim() || _('New Folder'),
+    };
+}
+
+export function getLibraryRootItems(items) {
+    return (items || []).filter(item => isFolder(item) || !item.folderId);
+}
+
+export function getStationsInFolder(items, folderId) {
+    if (!folderId)
+        return [];
+    return (items || []).filter(item => isStation(item) && item.folderId === folderId);
+}
+
+export function forEachLibraryItem(stations, { onFolder, onStation } = {}) {
+    for (const item of getLibraryRootItems(stations)) {
+        if (isFolder(item)) {
+            onFolder?.(item);
+            for (const station of getStationsInFolder(stations, item.uuid))
+                onStation?.(station, { folder: item, indented: true });
+        } else {
+            onStation?.(item, { folder: null, indented: false });
+        }
+    }
+}
+
+export function getPlayableStations(items) {
+    return (items || []).filter(item => isStation(item) && item.url);
+}
+
+export function moveItemIntoFolder(items, sourceUuid, folderUuid) {
+    const sourceIndex = items.findIndex(item => item.uuid === sourceUuid);
+    const folderIndex = items.findIndex(item => item.uuid === folderUuid);
+    if (sourceIndex < 0 || folderIndex < 0)
+        return false;
+
+    const [source] = items.splice(sourceIndex, 1);
+    if (isFolder(source))
+        return false;
+
+    source.folderId = folderUuid;
+
+    let insertAt = items.findIndex(item => item.uuid === folderUuid) + 1;
+    for (let i = 0; i < items.length; i++) {
+        if (isStation(items[i]) && items[i].folderId === folderUuid)
+            insertAt = i + 1;
+    }
+    items.splice(insertAt, 0, source);
+    return true;
+}
+
+function _rootBlocks(items) {
+    return getLibraryRootItems(items).map(item => {
+        if (isFolder(item))
+            return [item, ...getStationsInFolder(items, item.uuid)];
+        return [item];
+    });
+}
+
+function _blockIndexForUuid(blocks, uuid) {
+    return blocks.findIndex(block => block.some(item => item.uuid === uuid));
+}
+
+export function reorderLibraryItems(items, sourceUuid, targetUuid) {
+    if (sourceUuid === targetUuid)
+        return false;
+
+    const source = items.find(item => item.uuid === sourceUuid);
+    const target = items.find(item => item.uuid === targetUuid);
+    if (!source || !target)
+        return false;
+
+    if (isStation(source) && isFolder(target))
+        return moveItemIntoFolder(items, sourceUuid, target.uuid);
+
+    // folders as root level items
+    const sourceIsRootBlock = isFolder(source) || (isStation(source) && !source.folderId);
+    const targetIsRootBlock = isFolder(target) || (isStation(target) && !target.folderId);
+    if (sourceIsRootBlock && targetIsRootBlock) {
+        const blocks = _rootBlocks(items);
+        const from = _blockIndexForUuid(blocks, sourceUuid);
+        const to = _blockIndexForUuid(blocks, targetUuid);
+        if (from < 0 || to < 0 || from === to)
+            return false;
+
+        const [block] = blocks.splice(from, 1);
+        blocks.splice(to, 0, block);
+        items.splice(0, items.length, ...blocks.flat());
+        return true;
+    }
+
+    const sourceIndex = items.findIndex(item => item.uuid === sourceUuid);
+    const targetIndex = items.findIndex(item => item.uuid === targetUuid);
+    if (sourceIndex < 0 || targetIndex < 0)
+        return false;
+
+    const [station] = items.splice(sourceIndex, 1);
+    station.folderId = target.folderId || '';
+
+    let insertAt = items.findIndex(item => item.uuid === targetUuid);
+    if (insertAt < 0)
+        return false;
+    if (sourceIndex < targetIndex)
+        insertAt += 1;
+
+    items.splice(insertAt, 0, station);
+    return true;
 }
 
 const RECORDING_AUDIO_EXTENSION_PATTERN = /\.(flac|mp3|ogg|opus|wav|m4a|aac)$/i;
@@ -436,13 +563,7 @@ export function discoverRecordingSessionsFromDisk(settings = null) {
 }
 
 export function saveRecordingSessions(sessions, settings = null) {
-    try {
-        ensureSessionsIndex();
-    } catch (error) {
-        logError(error, 'Failed to ensure recording sessions index');
-        throw error;
-    }
-
+    ensureSessionsIndex();
     try {
         const sanitized = sessions
             .filter(session => session?.id)
@@ -563,18 +684,138 @@ export function createStationFromRadioBrowser(station) {
         homepage: station.homepage,
         favicon: station.favicon,
         countrycode: station.countrycode,
+        folderId: '',
     };
 }
 
-export function createManualStation(name, url) {
+export function createManualStation(name, url, favicon = '') {
     return {
         uuid: generateManualStationUuid(),
         name: name,
         url: url,
         homepage: '',
-        favicon: '',
+        favicon: favicon || '',
         countrycode: '',
+        folderId: '',
     };
+}
+
+export function ensureStationIconsDir() {
+    if (!GLib.file_test(STATION_ICONS_DIR, GLib.FileTest.IS_DIR))
+        GLib.mkdir_with_parents(STATION_ICONS_DIR, 0o755);
+    return STATION_ICONS_DIR;
+}
+
+export function stationIconFile(favicon) {
+    if (!favicon)
+        return null;
+    if (favicon.startsWith('/'))
+        return Gio.File.new_for_path(favicon);
+    return Gio.File.new_for_uri(favicon);
+}
+
+export function isStationIconAvailable(favicon) {
+    if (!favicon)
+        return false;
+
+    if (favicon.startsWith('file://')) {
+        const path = Gio.File.new_for_uri(favicon).get_path();
+        return Boolean(path && GLib.file_test(path, GLib.FileTest.EXISTS));
+    }
+
+    if (favicon.startsWith('/'))
+        return GLib.file_test(favicon, GLib.FileTest.EXISTS);
+
+    return /^(https?):\/\//i.test(favicon);
+}
+
+export function resolveStationGIcon(favicon) {
+    if (!favicon || !isStationIconAvailable(favicon))
+        return null;
+
+    // Gio.FileIcon + remote http(s) URIs can SIGSEGV the GTK prefs process via gvfs.
+    // Only wrap local paths; remote logos still validate via isStationIconAvailable.
+    if (/^(https?):\/\//i.test(favicon))
+        return null;
+
+    const file = stationIconFile(favicon);
+    return file ? new Gio.FileIcon({ file }) : null;
+}
+
+export function validateLogoUrl(url) {
+    if (!url || !String(url).trim())
+        return true;
+    return isStationIconAvailable(String(url).trim());
+}
+
+function _extensionFromPath(path) {
+    const basename = GLib.path_get_basename(path || '');
+    const dot = basename.lastIndexOf('.');
+    if (dot < 0)
+        return '.png';
+    const ext = basename.slice(dot).toLowerCase();
+    return STATION_LOGO_EXTENSIONS.includes(ext) ? ext : '.png';
+}
+
+function _removeStoredStationLogos(uuid) {
+    if (!uuid || !GLib.file_test(STATION_ICONS_DIR, GLib.FileTest.IS_DIR))
+        return;
+
+    const dir = Gio.File.new_for_path(STATION_ICONS_DIR);
+    const enumerator = dir.enumerate_children(
+        'standard::name',
+        Gio.FileQueryInfoFlags.NONE,
+        null
+    );
+    let info;
+    while ((info = enumerator.next_file(null)) !== null) {
+        const name = info.get_name();
+        if (!name.startsWith(`${uuid}.`))
+            continue;
+        dir.get_child(name).delete(null);
+    }
+    enumerator.close(null);
+}
+
+export function storeStationLogoFromPath(uuid, sourcePath) {
+    if (!uuid || !sourcePath || !GLib.file_test(sourcePath, GLib.FileTest.EXISTS))
+        return null;
+
+    try {
+        ensureStationIconsDir();
+        _removeStoredStationLogos(uuid);
+
+        const destPath = GLib.build_filenamev([
+            STATION_ICONS_DIR,
+            `${uuid}${_extensionFromPath(sourcePath)}`,
+        ]);
+        const source = Gio.File.new_for_path(sourcePath);
+        const dest = Gio.File.new_for_path(destPath);
+        source.copy(dest, Gio.FileCopyFlags.OVERWRITE, null, null);
+        return dest.get_uri();
+    } catch (error) {
+        logError(error, 'Failed to store station logo');
+        return null;
+    }
+}
+
+export function clearStoredStationLogo(uuid) {
+    _removeStoredStationLogos(uuid);
+    return '';
+}
+
+export function resolveFaviconForSave({ uuid, pendingPath, urlText, clearFlag = false } = {}) {
+    if (pendingPath)
+        return storeStationLogoFromPath(uuid, pendingPath) || '';
+
+    const logo = urlText?.trim() || '';
+    if (clearFlag || !logo) {
+        if (uuid)
+            clearStoredStationLogo(uuid);
+        return '';
+    }
+
+    return logo;
 }
 
 export class RadioBrowserClient {
@@ -716,16 +957,25 @@ export class RadioBrowserClient {
     }
 }
 
-function _sanitizeStation(station) {
+function _sanitizeLibraryItem(item) {
+    if (isFolder(item)) {
+        return {
+            type: 'folder',
+            uuid: item.uuid || generateFolderUuid(),
+            name: item.name || _('New Folder'),
+        };
+    }
+
     return {
-        uuid: station.uuid || station.stationuuid || '',
-        name: station.name || '',
-        url: station.url || station.url_resolved || '',
-        homepage: station.homepage || '',
-        favicon: station.favicon || '',
-        countrycode: station.countrycode || '',
-        favorite: station.favorite || false,
-        lastPlayed: station.lastPlayed || null,
+        uuid: item.uuid || item.stationuuid || '',
+        name: item.name || '',
+        url: item.url || item.url_resolved || '',
+        homepage: item.homepage || '',
+        favicon: item.favicon || '',
+        countrycode: item.countrycode || '',
+        favorite: item.favorite || false,
+        lastPlayed: item.lastPlayed || null,
+        folderId: item.folderId || '',
     };
 }
 

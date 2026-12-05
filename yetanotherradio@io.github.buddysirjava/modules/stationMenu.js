@@ -1,74 +1,77 @@
-import GLib from 'gi://GLib';
-import St from 'gi://St';
-import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { stationDisplayName } from '../radioUtils.js';
-import { createHoverScrollingLabel } from './hoverScrollingLabel.js';
+import { stationDisplayName, resolveStationGIcon } from '../radioUtils.js';
 
-export function createStationMenuItem(station, playStationCallback, isNowPlaying = false) {
-    const stationName = stationDisplayName(station);
+const STATION_LABEL_MAX_WIDTH = '18em';
 
-    const item = new PopupMenu.PopupBaseMenuItem({
-        reactive: true,
-        can_focus: true,
-    });
+function _stationIcon(station) {
+    return resolveStationGIcon(station.favicon) || 'audio-x-generic-symbolic';
+}
+
+function _styleLabel(item) {
+    if (!item?.label)
+        return;
+    item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+    item.label.set_style(`max-width: ${STATION_LABEL_MAX_WIDTH};`);
+}
+
+export function createStationMenuItem(station, playStationCallback, isNowPlaying = false, indented = false) {
+    const item = new PopupMenu.PopupImageMenuItem(
+        stationDisplayName(station),
+        _stationIcon(station)
+    );
+    _styleLabel(item);
+
+    if (indented)
+        item.add_style_class_name('yetanotherradio-folder-child');
 
     item.connect('activate', () => {
         playStationCallback(station);
     });
 
-    const box = new St.BoxLayout({
-        x_expand: true,
-        y_align: Clutter.ActorAlign.CENTER,
-        style_class: 'yetanotherradio-station-row',
-    });
-
-    const iconWidget = new St.Icon({
-        icon_name: 'audio-x-generic-symbolic',
-        icon_size: 16,
-        style_class: 'system-status-icon',
-    });
-    box.add_child(iconWidget);
-
-    const nameScroll = createHoverScrollingLabel({
-        styleClass: 'yetanotherradio-station-label',
-        clipStyleClass: 'yetanotherradio-hover-scroll yetanotherradio-hover-scroll-station',
-        xExpand: true,
-    });
-    nameScroll.setText(stationName);
-    nameScroll.setOpacity(isNowPlaying ? 140 : 255);
-    box.add_child(nameScroll.actor);
-
-    item.add_child(box);
-
-    if (station.favicon) {
-        let valid = false;
-        if (station.favicon.startsWith('file://')) {
-            const path = station.favicon.replace('file://', '');
-            if (GLib.file_test(path, GLib.FileTest.EXISTS)) valid = true;
-        } else if (station.favicon.startsWith('/')) {
-            if (GLib.file_test(station.favicon, GLib.FileTest.EXISTS)) valid = true;
-        } else {
-            valid = true;
-        }
-
-        if (valid) {
-            try {
-                const file = Gio.File.new_for_uri(station.favicon);
-                const icon = new Gio.FileIcon({ file: file });
-                iconWidget.gicon = icon;
-                iconWidget.icon_name = null;
-            } catch (e) {
-                console.debug(e);
-            }
-        }
-    }
-
     if (isNowPlaying) {
-        item.actor.add_style_class_name('yetanotherradio-current-station');
+        // Match previous behavior: dim the label (PopupImageMenuItem ignores item opacity CSS alone)
+        item.add_style_class_name('yetanotherradio-current-station');
+        if (item.label)
+            item.label.opacity = 140;
+        if (item._icon)
+            item._icon.opacity = 140;
+        else if (item.icon)
+            item.icon.opacity = 140;
     }
+
+    return item;
+}
+
+/**
+ * Flat folder row (no PopupSubMenu box). Click toggles expanded children
+ * rendered as sibling items by the caller.
+ */
+export function createFolderMenuItem(folder, expanded, stationCount, toggleCallback) {
+    const label = stationCount > 0
+        ? `${folder.name || _('Folder')} (${stationCount})`
+        : (folder.name || _('Folder'));
+
+    const item = new PopupMenu.PopupImageMenuItem(label, 'folder-symbolic');
+    _styleLabel(item);
+    item.add_style_class_name('yetanotherradio-folder-row');
+
+    const arrow = new St.Icon({
+        icon_name: expanded ? 'pan-down-symbolic' : 'pan-end-symbolic',
+        style_class: 'popup-menu-icon',
+        x_align: Clutter.ActorAlign.END,
+        x_expand: true,
+        opacity: 180,
+    });
+    item.add_child(arrow);
+
+    item.connect('activate', () => {
+        toggleCallback(folder);
+    });
 
     return item;
 }

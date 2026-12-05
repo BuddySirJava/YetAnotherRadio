@@ -7,7 +7,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { createHoverScrollingLabel, createScrollGroup } from './hoverScrollingLabel.js';
-import { formatDuration } from '../radioUtils.js';
+import { formatDuration, resolveStationGIcon } from '../radioUtils.js';
 
 const METADATA_ICON_SIZE = 64;
 const COMBINED_TITLE_SEPARATORS = [' - ', ' – ', ' — '];
@@ -407,6 +407,20 @@ export function parseMetadataTags(tagList) {
     return { title, artist, albumArt, bitrate };
 }
 
+export function mergeStreamMetadata(target, source) {
+    if (!target || !source)
+        return;
+
+    if (source.title)
+        target.title = source.title;
+    if (source.artist)
+        target.artist = source.artist;
+    if (source.albumArt)
+        target.albumArt = source.albumArt;
+    if (source.bitrate)
+        target.bitrate = source.bitrate;
+}
+
 export function queryPlayerTags(player, currentMetadata) {
     if (!player)
         return;
@@ -414,12 +428,8 @@ export function queryPlayerTags(player, currentMetadata) {
     try {
         const tagList = player.query_tags(Gst.TagMergeMode.UNDEFINED);
         const metadata = parseMetadataTags(tagList);
-        if (metadata) {
-            if (metadata.title) currentMetadata.title = metadata.title;
-            if (metadata.artist) currentMetadata.artist = metadata.artist;
-            if (metadata.albumArt) currentMetadata.albumArt = metadata.albumArt;
-            if (metadata.bitrate) currentMetadata.bitrate = metadata.bitrate;
-        }
+        if (metadata)
+            mergeStreamMetadata(currentMetadata, metadata);
     } catch (e) {
         console.debug(e);
     }
@@ -452,73 +462,14 @@ export function updateMetadataDisplay(settings, metadataItem, nowPlaying, curren
         metadataItem._qualityLabel.visible = false;
     }
 
-    let thumbnailSet = false;
-    if (currentMetadata.albumArt) {
-        try {
-            let file;
-            if (currentMetadata.albumArt.startsWith('file://') ||
-                currentMetadata.albumArt.startsWith('http://') ||
-                currentMetadata.albumArt.startsWith('https://')) {
-                file = Gio.File.new_for_uri(currentMetadata.albumArt);
-            } else if (currentMetadata.albumArt.startsWith('/')) {
-                file = Gio.File.new_for_path(currentMetadata.albumArt);
-            } else {
-                file = Gio.File.new_for_uri(currentMetadata.albumArt);
-            }
-            const icon = new Gio.FileIcon({ file: file });
-            metadataItem._thumbnail.gicon = icon;
-            metadataItem._thumbnail.icon_size = METADATA_ICON_SIZE;
-            metadataItem._thumbnail.icon_name = null;
-            thumbnailSet = true;
-        } catch (e) {
-            console.debug(e);
-        }
-    }
-
-    if (!thumbnailSet && nowPlaying?.favicon) {
-        try {
-            const file = Gio.File.new_for_uri(nowPlaying.favicon);
-            const icon = new Gio.FileIcon({ file: file });
-            metadataItem._thumbnail.gicon = icon;
-            metadataItem._thumbnail.icon_size = METADATA_ICON_SIZE;
-            metadataItem._thumbnail.icon_name = null;
-            thumbnailSet = true;
-        } catch (e) {
-            console.debug(e);
-        }
-    }
-
-    if (!thumbnailSet) {
+    const artIcon = resolveStationGIcon(currentMetadata.albumArt) ||
+        resolveStationGIcon(nowPlaying?.favicon);
+    if (artIcon) {
+        metadataItem._thumbnail.gicon = artIcon;
+        metadataItem._thumbnail.icon_size = METADATA_ICON_SIZE;
+        metadataItem._thumbnail.icon_name = null;
+    } else {
         metadataItem._thumbnail.gicon = null;
         metadataItem._thumbnail.icon_name = 'audio-x-generic-symbolic';
-    }
-}
-
-export function loadStationIcon(item, faviconUrl) {
-    if (!faviconUrl)
-        return;
-
-    if (faviconUrl.startsWith('file://')) {
-        const path = faviconUrl.replace('file://', '');
-        if (!GLib.file_test(path, GLib.FileTest.EXISTS)) {
-            return;
-        }
-    } else if (faviconUrl.startsWith('/')) {
-        if (!GLib.file_test(faviconUrl, GLib.FileTest.EXISTS)) {
-            return;
-        }
-    }
-
-    try {
-        const file = Gio.File.new_for_uri(faviconUrl);
-        const icon = new Gio.FileIcon({ file: file });
-        const iconWidget = new St.Icon({
-            gicon: icon,
-            icon_size: 16,
-            style_class: 'system-status-icon'
-        });
-        item.insert_child_at_index(iconWidget, 0);
-    } catch (e) {
-        console.debug(e);
     }
 }

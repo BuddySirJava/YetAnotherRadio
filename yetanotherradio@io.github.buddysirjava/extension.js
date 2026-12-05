@@ -8,10 +8,20 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { ensureStorageFile, loadStations, STORAGE_PATH, initTranslations } from './radioUtils.js';
+import {
+    ensureStorageFile,
+    loadStations,
+    STORAGE_PATH,
+    initTranslations,
+    isFolder,
+    getLibraryRootItems,
+    getStationsInFolder,
+    forEachLibraryItem,
+    getPlayableStations,
+} from './radioUtils.js';
 import { createMetadataItem, updateCopyButton, updateMetadataDisplay, updatePlaybackStateIcon, updateRecordingState } from './modules/metadataDisplay.js';
 import { createVolumeItem, onVolumeChanged } from './modules/volumeControl.js';
-import { createStationMenuItem } from './modules/stationMenu.js';
+import { createStationMenuItem, createFolderMenuItem } from './modules/stationMenu.js';
 import PlaybackManager from './modules/playbackManager.js';
 import RecordingManager from './modules/recordingManager.js';
 import MprisInterface from './modules/mprisInterface.js';
@@ -26,6 +36,9 @@ const Indicator = GObject.registerClass(
             this._settings = settings;
             this._onStationsChanged = onStationsChanged;
             this._refreshIdleId = 0;
+            this._toggleFolderIdleId = 0;
+            this._openMenuIdleId = 0;
+            this._expandedFolders = new Set();
 
             const iconPath = `${extensionPath}/icons/yetanotherradio.svg`;
             const playingIconPath = `${extensionPath}/icons/playing.svg`;
@@ -46,7 +59,6 @@ const Indicator = GObject.registerClass(
                 style_class: 'system-status-icon',
             });
             this.add_child(this._panelIcon);
-
 
             // Middle click: pause/resume current playback, or resume last station when stopped.
             this.connect('captured-event', (_actor, event) => {
@@ -188,24 +200,24 @@ const Indicator = GObject.registerClass(
         setStations(stations) {
             this._stations = stations ?? [];
             this._refreshStationsMenu();
-            this._onStationsChanged(this._stations.length);
+            this._onStationsChanged(getPlayableStations(this._stations).length);
         }
 
         _refreshStationsMenu() {
             if (this._stationSection?.removeAll)
                 this._stationSection.removeAll();
 
-            if (!this._stations || !this._stations.length) {
+            const playable = getPlayableStations(this._stations);
+            if (!playable.length && !getLibraryRootItems(this._stations).some(isFolder)) {
                 this._hintItem.visible = true;
                 return;
             }
 
             this._hintItem.visible = false;
 
-            const favorites = this._stations.filter(s => s.favorite).sort((a, b) =>
+            const favorites = playable.filter(s => s.favorite).sort((a, b) =>
                 (a.name || a.url).localeCompare(b.name || b.url)
             );
-            const regular = this._stations.filter(s => !s.favorite);
 
             const isNowPlayingStation = (station) => {
                 if (!this._playbackManager.nowPlaying) return false;
@@ -214,19 +226,67 @@ const Indicator = GObject.registerClass(
                 return (station.name || station.url) === (this._playbackManager.nowPlaying.name || this._playbackManager.nowPlaying.url);
             };
 
-            const addStation = (station) => {
-                const item = this._createStationMenuItem(station, isNowPlayingStation(station));
+            const addStation = (station, indented = false) => {
+                const item = createStationMenuItem(
+                    station,
+                    (s) => this._playStation(s),
+                    isNowPlayingStation(station),
+                    indented
+                );
                 this._stationSection.addMenuItem(item);
             };
 
-            favorites.forEach(addStation);
-            if (favorites.length > 0 && regular.length > 0)
+            favorites.forEach(station => addStation(station, false));
+
+            const treeItems = getLibraryRootItems(this._stations)
+                .filter(item => isFolder(item) || !item.favorite);
+
+            if (favorites.length > 0 && treeItems.length > 0)
                 this._stationSection.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            regular.forEach(addStation);
+
+            forEachLibraryItem(this._stations, {
+                onFolder: folder => {
+                    const children = getStationsInFolder(this._stations, folder.uuid);
+                    const expanded = this._expandedFolders.has(folder.uuid);
+                    this._stationSection.addMenuItem(createFolderMenuItem(
+                        folder,
+                        expanded,
+                        children.length,
+                        f => this._toggleFolder(f)
+                    ));
+                    if (expanded)
+                        children.forEach(station => addStation(station, true));
+                },
+                onStation: (station, { indented }) => {
+                    if (indented || station.favorite)
+                        return;
+                    addStation(station, false);
+                },
+            });
         }
 
-        _createStationMenuItem(station, isNowPlaying = false) {
-            return createStationMenuItem(station, (s) => this._playStation(s), isNowPlaying);
+        _toggleFolder(folder) {
+            if (this._expandedFolders.has(folder.uuid))
+                this._expandedFolders.delete(folder.uuid);
+            else
+                this._expandedFolders.add(folder.uuid);
+
+            if (this._toggleFolderIdleId) {
+                GLib.Source.remove(this._toggleFolderIdleId);
+                this._toggleFolderIdleId = 0;
+            }
+
+            // Defer menu rebuild until after the folder item's activate handler finishes unwinding.
+            this._toggleFolderIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this._toggleFolderIdleId = 0;
+
+                if (!this.menu || !this._stationSection)
+                    return GLib.SOURCE_REMOVE;
+
+                this._refreshStationsMenu();
+                this.menu.open(true);
+                return GLib.SOURCE_REMOVE;
+            });
         }
 
         _playStation(station) {
@@ -250,23 +310,36 @@ const Indicator = GObject.registerClass(
         }
 
         _orderedStations() {
-            const favorites = this._stations
+            const playable = getPlayableStations(this._stations);
+            const favorites = playable
                 .filter(s => s.favorite)
-                .sort((a, b) => a.name.localeCompare(b.name));
-            const regulars = this._stations.filter(s => !s.favorite);
+                .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const favoriteUuids = new Set(favorites.map(s => s.uuid));
+            const regulars = [];
+            getLibraryRootItems(this._stations).forEach(item => {
+                if (isFolder(item)) {
+                    getStationsInFolder(this._stations, item.uuid).forEach(station => {
+                        if (!favoriteUuids.has(station.uuid))
+                            regulars.push(station);
+                    });
+                } else if (!favoriteUuids.has(item.uuid)) {
+                    regulars.push(item);
+                }
+            });
             return [...favorites, ...regulars];
         }
 
         _getLastPlayedStation() {
-            if (!this._stations?.length)
+            const playable = getPlayableStations(this._stations);
+            if (!playable.length)
                 return null;
 
-            const byLastPlayed = this._stations
+            const byLastPlayed = playable
                 .slice()
                 .filter(s => (s.lastPlayed ?? 0) > 0)
                 .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0));
 
-            return byLastPlayed[0] ?? this._stations[0] ?? null;
+            return byLastPlayed[0] ?? playable[0] ?? null;
         }
 
         navigateStation(delta) {
@@ -291,8 +364,18 @@ const Indicator = GObject.registerClass(
             this._playbackManager.destroy();
 
             if (this._refreshIdleId) {
-                GLib.source_remove(this._refreshIdleId);
+                GLib.Source.remove(this._refreshIdleId);
                 this._refreshIdleId = 0;
+            }
+
+            if (this._toggleFolderIdleId) {
+                GLib.Source.remove(this._toggleFolderIdleId);
+                this._toggleFolderIdleId = 0;
+            }
+
+            if (this._openMenuIdleId) {
+                GLib.Source.remove(this._openMenuIdleId);
+                this._openMenuIdleId = 0;
             }
 
             this._stationSection = null;
@@ -337,43 +420,16 @@ export default class YetAnotherRadioExtension extends Extension {
             }
         );
 
-        if (this._settings.get_boolean('enable-mpris')) {
-            try {
-                this._mpris = new MprisInterface(
-                    this._indicator._playbackManager,
-                    this._settings,
-                    (delta) => this._indicator.navigateStation(delta),
-                    () => this._indicator._stations.slice().sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))[0] ?? null,
-                    () => this._indicator.menu.open(true)
-                );
-                this._mpris.setStationCount(this._indicator._stations.length);
-            } catch (error) {
-                console.warn('Failed to initialize MPRIS interface:', error);
-            }
-        }
+        if (this._settings.get_boolean('enable-mpris'))
+            this._initMpris();
 
-        this._mprisSettingId = 0;
         this._mprisSettingId = this._settings.connect('changed::enable-mpris', () => {
             if (this._settings.get_boolean('enable-mpris')) {
-                if (!this._mpris) {
-                    try {
-                        this._mpris = new MprisInterface(
-                            this._indicator._playbackManager,
-                            this._settings,
-                            (delta) => this._indicator.navigateStation(delta),
-                            () => this._indicator._stations.slice().sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))[0] ?? null,
-                            () => this._indicator.menu.open(true)
-                        );
-                        this._mpris.setStationCount(this._indicator._stations.length);
-                    } catch (error) {
-                        console.warn('Failed to initialize MPRIS interface:', error);
-                    }
-                }
-            } else {
-                if (this._mpris) {
-                    this._mpris.destroy();
-                    this._mpris = null;
-                }
+                if (!this._mpris)
+                    this._initMpris();
+            } else if (this._mpris) {
+                this._mpris.destroy();
+                this._mpris = null;
             }
         });
 
@@ -388,6 +444,21 @@ export default class YetAnotherRadioExtension extends Extension {
         });
 
         this._monitor = this._watchStationsFile();
+    }
+
+    _initMpris() {
+        try {
+            this._mpris = new MprisInterface(
+                this._indicator._playbackManager,
+                this._settings,
+                (delta) => this._indicator.navigateStation(delta),
+                () => this._indicator._getLastPlayedStation(),
+                () => this._indicator.menu.open(true)
+            );
+            this._mpris.setStationCount(getPlayableStations(this._indicator._stations).length);
+        } catch (error) {
+            console.warn('Failed to initialize MPRIS interface:', error);
+        }
     }
 
     _watchStationsFile() {
@@ -423,6 +494,7 @@ export default class YetAnotherRadioExtension extends Extension {
             this._mpris.destroy();
             this._mpris = null;
         }
+
 
         this._indicator?.destroy();
         this._indicator = null;

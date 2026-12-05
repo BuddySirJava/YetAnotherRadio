@@ -4,7 +4,6 @@ import Gdk from 'gi://Gdk';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import Gst from 'gi://Gst';
 
 import { ExtensionPreferences, gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -15,8 +14,17 @@ import {
     RadioBrowserClient,
     initTranslations,
     validateUrl,
+    validateLogoUrl,
     createStationFromRadioBrowser,
     createManualStation,
+    createFolder,
+    isFolder,
+    isStation,
+    getStationsInFolder,
+    reorderLibraryItems,
+    resolveStationGIcon,
+    resolveFaviconForSave,
+    forEachLibraryItem,
     truncateString,
     deleteRecordingSession,
     getRecordingSessionPath,
@@ -28,8 +36,125 @@ import {
     formatRecordingDate,
     sanitizeRecordingFilename,
 } from './radioUtils.js';
+import { SimpleGstPlayer } from './gstHelpers.js';
 
 initTranslations(_);
+
+function applyStationLogo(image, favicon) {
+    const gicon = resolveStationGIcon(favicon);
+    if (!gicon) {
+        image.gicon = null;
+        image.icon_name = 'audio-x-generic-symbolic';
+        return;
+    }
+
+    image.set_from_gicon(gicon);
+}
+
+function chooseStationLogoFile(parent, onChosen) {
+    const fileChooser = new Gtk.FileChooserNative({
+        title: _('Choose Station Logo'),
+        action: Gtk.FileChooserAction.OPEN,
+        accept_label: _('Select'),
+    });
+
+    const filter = new Gtk.FileFilter();
+    filter.set_name(_('Images'));
+    filter.add_mime_type('image/png');
+    filter.add_mime_type('image/jpeg');
+    filter.add_mime_type('image/webp');
+    filter.add_mime_type('image/gif');
+    filter.add_mime_type('image/svg+xml');
+    filter.add_mime_type('image/x-icon');
+    filter.add_mime_type('image/vnd.microsoft.icon');
+    fileChooser.add_filter(filter);
+
+    if (parent && parent instanceof Gtk.Window)
+        fileChooser.set_transient_for(parent);
+
+    fileChooser.connect('response', (_dialog, response) => {
+        if (response === Gtk.ResponseType.ACCEPT) {
+            const file = fileChooser.get_file();
+            const path = file?.get_path();
+            if (path)
+                onChosen(path);
+        }
+    });
+
+    fileChooser.show();
+}
+
+function showPrefsToast(window, title, timeout = 3) {
+    const target = window || null;
+    if (target?.add_toast) {
+        target.add_toast(new Adw.Toast({ title, timeout }));
+    }
+}
+
+function confirmRemoveStation(parent, displayName, onConfirm) {
+    const dialog = new Adw.MessageDialog({
+        heading: _('Remove Station?'),
+        body: _('Are you sure you want to remove "%s"?').format(GLib.markup_escape_text(displayName, -1)),
+        close_response: 'cancel',
+        modal: true,
+    });
+
+    dialog.add_response('cancel', _('Cancel'));
+    dialog.add_response('remove', _('Remove'));
+    dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE);
+
+    dialog.connect('response', (_dialog, response) => {
+        if (response === 'remove')
+            onConfirm?.();
+    });
+
+    if (parent && parent instanceof Gtk.Window)
+        dialog.set_transient_for(parent);
+    dialog.present();
+}
+
+function suggestedSessionBasename(session) {
+    const stationPart = sanitizeRecordingFilename(session.stationName);
+    const datePart = session.startedAt
+        ? GLib.DateTime.new_from_unix_local(Math.floor(session.startedAt / 1000)).format('%Y-%m-%d %H-%M')
+        : '';
+    return datePart ? `${stationPart} - ${datePart}` : stationPart;
+}
+
+function exportRecordingFile({ parent, sourcePath, suggestedName, onSuccess, onError }) {
+    const fileChooser = new Gtk.FileChooserNative({
+        title: _('Save track'),
+        action: Gtk.FileChooserAction.SAVE,
+        accept_label: _('Save'),
+    });
+    fileChooser.set_current_name(suggestedName);
+
+    fileChooser.connect('response', (_dialog, response) => {
+        if (response !== Gtk.ResponseType.ACCEPT)
+            return;
+
+        const destFile = fileChooser.get_file();
+        if (!destFile)
+            return;
+
+        try {
+            Gio.File.new_for_path(sourcePath).copy(
+                destFile,
+                Gio.FileCopyFlags.OVERWRITE,
+                null,
+                null
+            );
+            onSuccess?.();
+        } catch (error) {
+            onError?.(error);
+        }
+    });
+
+    if (parent && parent instanceof Gtk.Window)
+        fileChooser.set_transient_for(parent);
+
+    fileChooser.show();
+}
 
 const SavedStationsPage = GObject.registerClass(
     class SavedStationsPage extends Adw.PreferencesPage {
@@ -44,9 +169,16 @@ const SavedStationsPage = GObject.registerClass(
 
             this._savedGroup = new Adw.PreferencesGroup({
                 title: _('Saved stations'),
-                description: _('These stations appear in the panel indicator menu.'),
+                description: _('These stations appear in the panel indicator menu. Drag stations onto a folder to organize them.'),
             });
             this.add(this._savedGroup);
+
+            const newFolderButton = new Gtk.Button({
+                label: _('New Folder'),
+                valign: Gtk.Align.CENTER,
+            });
+            newFolderButton.connect('clicked', () => this._addFolder());
+            this._savedGroup.set_header_suffix(newFolderButton);
 
             this._stationsList = new Gtk.ListBox({
                 selection_mode: Gtk.SelectionMode.NONE,
@@ -62,6 +194,20 @@ const SavedStationsPage = GObject.registerClass(
             this._refreshSavedGroup();
         }
 
+        _persistAndRefresh() {
+            this._stations = saveStations(this._stations);
+            this._refreshSavedGroup();
+            if (this._refreshCallback)
+                this._refreshCallback(this._stations);
+        }
+
+        _addFolder() {
+            const folder = createFolder(_('New Folder'));
+            this._stations.push(folder);
+            this._persistAndRefresh();
+            this._editFolder(folder);
+        }
+
         _refreshSavedGroup() {
             let child = this._stationsList.get_first_child();
             while (child) {
@@ -73,138 +219,237 @@ const SavedStationsPage = GObject.registerClass(
             if (!this._stations.length) {
                 const row = new Adw.ActionRow({
                     title: _('No stations saved yet.'),
-                    subtitle: _('Use the Add Stations tab to add some.'),
+                    subtitle: _('Use the Add Stations tab to add some, or create a folder.'),
                 });
                 row.set_sensitive(false);
                 this._stationsList.append(row);
                 return;
             }
 
-            this._stations.forEach((station) => {
-                const displayName = stationDisplayName(station);
-                const truncatedName = truncateString(displayName);
-                const row = new Adw.ActionRow({
-                    title: GLib.markup_escape_text(truncatedName, -1),
-                    subtitle: GLib.markup_escape_text(truncateString(station.url || ''), -1),
-                });
-
-                const dragHandle = new Gtk.Image({
-                    icon_name: 'list-drag-handle-symbolic',
-                    css_classes: ['dim-label'],
-                });
-                row.add_prefix(dragHandle);
-
-                const dragSource = new Gtk.DragSource({ actions: Gdk.DragAction.MOVE });
-                dragSource.connect('prepare', (source, x, y) => {
-                    const value = new GObject.Value();
-                    value.init(GObject.TYPE_STRING);
-                    value.set_string(station.uuid);
-                    return Gdk.ContentProvider.new_for_value(value);
-                });
-                dragSource.connect('drag-begin', () => {
-                    row.set_opacity(0.5);
-                });
-                dragSource.connect('drag-end', () => {
-                    row.set_opacity(1.0);
-                });
-
-                row.add_controller(dragSource);
-
-                const dropTarget = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE);
-                dropTarget.connect('drop', (target, value, x, y) => {
-                    return this._onDrop(value, station.uuid);
-                });
-                row.add_controller(dropTarget);
-
-                const buttonBox = new Gtk.Box({
-                    orientation: Gtk.Orientation.HORIZONTAL,
-                    spacing: 6,
-                });
-
-                const editButton = new Gtk.Button({
-                    icon_name: 'document-edit-symbolic',
-                    tooltip_text: _('Edit'),
-                    has_frame: false,
-                });
-                editButton.connect('clicked', () => this._editStation(station));
-                buttonBox.append(editButton);
-
-                const favoriteButton = new Gtk.Button({
-                    icon_name: station.favorite ? 'starred-symbolic' : 'non-starred-symbolic',
-                    tooltip_text: station.favorite ? _('Remove from favorites') : _('Add to favorites'),
-                    has_frame: false,
-                });
-                favoriteButton.connect('clicked', () => this._toggleFavorite(station.uuid));
-                buttonBox.append(favoriteButton);
-
-                const removeButton = new Gtk.Button({
-                    icon_name: 'user-trash-symbolic',
-                    tooltip_text: _('Remove'),
-                    has_frame: false,
-                });
-                removeButton.connect('clicked', () => this._removeStation(station.uuid));
-                buttonBox.append(removeButton);
-
-                row.add_suffix(buttonBox);
-                row.set_activatable(false);
-                row.set_sensitive(true);
-
-                this._stationsList.append(row);
+            forEachLibraryItem(this._stations, {
+                onFolder: folder => this._stationsList.append(this._createFolderRow(folder)),
+                onStation: (station, { indented }) =>
+                    this._stationsList.append(this._createStationRow(station, indented)),
             });
         }
 
+        _attachDragAndDrop(row, item) {
+            const dragSource = new Gtk.DragSource({ actions: Gdk.DragAction.MOVE });
+            dragSource.connect('prepare', () => {
+                const value = new GObject.Value();
+                value.init(GObject.TYPE_STRING);
+                value.set_string(item.uuid);
+                return Gdk.ContentProvider.new_for_value(value);
+            });
+            dragSource.connect('drag-begin', () => {
+                row.set_opacity(0.5);
+            });
+            dragSource.connect('drag-end', () => {
+                row.set_opacity(1.0);
+            });
+            row.add_controller(dragSource);
+
+            const dropTarget = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE);
+            dropTarget.connect('drop', (_target, value) => this._onDrop(value, item.uuid));
+            row.add_controller(dropTarget);
+        }
+
+        _createFolderRow(folder) {
+            const childCount = getStationsInFolder(this._stations, folder.uuid).length;
+            const row = new Adw.ActionRow({
+                title: GLib.markup_escape_text(truncateString(folder.name || _('New Folder')), -1),
+                subtitle: _('%d station(s)').format(childCount),
+            });
+
+            const dragHandle = new Gtk.Image({
+                icon_name: 'list-drag-handle-symbolic',
+                css_classes: ['dim-label'],
+            });
+            row.add_prefix(dragHandle);
+
+            const folderIcon = new Gtk.Image({
+                icon_name: 'folder-symbolic',
+                pixel_size: 28,
+            });
+            row.add_prefix(folderIcon);
+
+            this._attachDragAndDrop(row, folder);
+
+            const buttonBox = new Gtk.Box({
+                orientation: Gtk.Orientation.HORIZONTAL,
+                spacing: 6,
+            });
+
+            const editButton = new Gtk.Button({
+                icon_name: 'document-edit-symbolic',
+                tooltip_text: _('Rename'),
+                has_frame: false,
+            });
+            editButton.connect('clicked', () => this._editFolder(folder));
+            buttonBox.append(editButton);
+
+            const removeButton = new Gtk.Button({
+                icon_name: 'user-trash-symbolic',
+                tooltip_text: _('Remove Folder'),
+                has_frame: false,
+            });
+            removeButton.connect('clicked', () => this._removeFolder(folder.uuid));
+            buttonBox.append(removeButton);
+
+            row.add_suffix(buttonBox);
+            row.set_activatable(false);
+            return row;
+        }
+
+        _createStationRow(station, indented) {
+            const displayName = stationDisplayName(station);
+            const row = new Adw.ActionRow({
+                title: GLib.markup_escape_text(truncateString(displayName), -1),
+                subtitle: GLib.markup_escape_text(truncateString(station.url || ''), -1),
+            });
+            if (indented)
+                row.set_margin_start(28);
+
+            const dragHandle = new Gtk.Image({
+                icon_name: 'list-drag-handle-symbolic',
+                css_classes: ['dim-label'],
+            });
+            row.add_prefix(dragHandle);
+
+            const logoImage = new Gtk.Image({
+                icon_name: 'audio-x-generic-symbolic',
+                pixel_size: 28,
+            });
+            applyStationLogo(logoImage, station.favicon);
+            row.add_prefix(logoImage);
+
+            this._attachDragAndDrop(row, station);
+
+            const buttonBox = new Gtk.Box({
+                orientation: Gtk.Orientation.HORIZONTAL,
+                spacing: 6,
+            });
+
+            const editButton = new Gtk.Button({
+                icon_name: 'document-edit-symbolic',
+                tooltip_text: _('Edit'),
+                has_frame: false,
+            });
+            editButton.connect('clicked', () => this._editStation(station));
+            buttonBox.append(editButton);
+
+            const favoriteButton = new Gtk.Button({
+                icon_name: station.favorite ? 'starred-symbolic' : 'non-starred-symbolic',
+                tooltip_text: station.favorite ? _('Remove from favorites') : _('Add to favorites'),
+                has_frame: false,
+            });
+            favoriteButton.connect('clicked', () => this._toggleFavorite(station.uuid));
+            buttonBox.append(favoriteButton);
+
+            const removeButton = new Gtk.Button({
+                icon_name: 'user-trash-symbolic',
+                tooltip_text: _('Remove'),
+                has_frame: false,
+            });
+            removeButton.connect('clicked', () => this._removeStation(station.uuid));
+            buttonBox.append(removeButton);
+
+            row.add_suffix(buttonBox);
+            row.set_activatable(false);
+            return row;
+        }
+
         _onDrop(sourceUuid, targetUuid) {
-            if (sourceUuid === targetUuid) return false;
+            if (!reorderLibraryItems(this._stations, sourceUuid, targetUuid))
+                return false;
 
-            const sourceIndex = this._stations.findIndex(s => s.uuid === sourceUuid);
-            const targetIndex = this._stations.findIndex(s => s.uuid === targetUuid);
-
-            if (sourceIndex < 0 || targetIndex < 0) return false;
-
-            const station = this._stations[sourceIndex];
-            this._stations.splice(sourceIndex, 1);
-            this._stations.splice(targetIndex, 0, station);
-
-            this._stations = saveStations(this._stations);
-            this._refreshSavedGroup();
-            if (this._refreshCallback) {
-                this._refreshCallback(this._stations);
-            }
+            this._persistAndRefresh();
             return true;
         }
 
-        _removeStation(uuid) {
-            const station = this._stations.find(s => s.uuid === uuid);
-            if (!station)
+        _editFolder(folder) {
+            const dialog = new Adw.MessageDialog({
+                heading: _('Rename Folder'),
+                body: _('Enter a name for this folder'),
+                close_response: 'cancel',
+                modal: true,
+            });
+
+            const nameEntry = new Gtk.Entry({
+                text: folder.name || '',
+                placeholder_text: _('Folder name'),
+            });
+            dialog.set_extra_child(nameEntry);
+
+            dialog.add_response('cancel', _('Cancel'));
+            dialog.add_response('save', _('Save'));
+            dialog.set_response_appearance('save', Adw.ResponseAppearance.SUGGESTED);
+
+            dialog.connect('response', (_dialog, response) => {
+                if (response !== 'save')
+                    return;
+                const newName = nameEntry.text?.trim();
+                if (!newName)
+                    return;
+                folder.name = newName;
+                this._persistAndRefresh();
+            });
+
+            const window = this.get_root();
+            if (window && window instanceof Gtk.Window)
+                dialog.set_transient_for(window);
+            dialog.present();
+        }
+
+        _removeFolder(uuid) {
+            const folder = this._stations.find(s => s.uuid === uuid);
+            if (!folder || !isFolder(folder))
                 return;
 
-                const dialog = new Adw.MessageDialog({
-                    heading: _('Remove Station?'),
-                    body: _('Are you sure you want to remove "%s"?').format(GLib.markup_escape_text(stationDisplayName(station), -1)),
-                    close_response: 'cancel',
-                    modal: true,
-                });
+            const dialog = new Adw.MessageDialog({
+                heading: _('Remove Folder?'),
+                body: _('Remove "%s"? Stations inside will be moved back to the top level.').format(
+                    GLib.markup_escape_text(folder.name || _('New Folder'), -1)
+                ),
+                close_response: 'cancel',
+                modal: true,
+            });
 
             dialog.add_response('cancel', _('Cancel'));
             dialog.add_response('remove', _('Remove'));
             dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE);
 
-            dialog.connect('response', (dialog, response) => {
-                if (response === 'remove') {
-                    this._stations = this._stations.filter(s => s.uuid !== uuid);
-                    this._stations = saveStations(this._stations);
-                    this._refreshSavedGroup();
-                    if (this._refreshCallback) {
-                        this._refreshCallback(this._stations);
-                    }
-                }
+            dialog.connect('response', (_dialog, response) => {
+                if (response !== 'remove')
+                    return;
+                this._stations.forEach(item => {
+                    if (isStation(item) && item.folderId === uuid)
+                        item.folderId = '';
+                });
+                this._stations = this._stations.filter(s => s.uuid !== uuid);
+                this._persistAndRefresh();
             });
 
             const window = this.get_root();
-            if (window && window instanceof Gtk.Window) {
+            if (window && window instanceof Gtk.Window)
                 dialog.set_transient_for(window);
-            }
             dialog.present();
+        }
+
+        _removeStation(uuid) {
+            const station = this._stations.find(s => s.uuid === uuid);
+            if (!station || !isStation(station))
+                return;
+
+            const window = this.get_root();
+            confirmRemoveStation(
+                window instanceof Gtk.Window ? window : null,
+                stationDisplayName(station),
+                () => {
+                    this._stations = this._stations.filter(s => s.uuid !== uuid);
+                    this._persistAndRefresh();
+                }
+            );
         }
 
         _editStation(station) {
@@ -225,14 +470,74 @@ const SavedStationsPage = GObject.registerClass(
                 placeholder_text: _('Stream URL'),
             });
 
+            let pendingLogoPath = null;
+            let clearLogoOnSave = false;
+
+            const logoPreview = new Gtk.Image({
+                pixel_size: 64,
+                icon_name: 'audio-x-generic-symbolic',
+            });
+            applyStationLogo(logoPreview, station.favicon);
+
+            const logoUrlEntry = new Gtk.Entry({
+                text: station.favicon || '',
+                placeholder_text: _('Logo URL or leave empty'),
+            });
+            logoUrlEntry.connect('changed', () => {
+                pendingLogoPath = null;
+                clearLogoOnSave = false;
+                applyStationLogo(logoPreview, logoUrlEntry.text?.trim());
+            });
+
+            const chooseLogoButton = new Gtk.Button({
+                label: _('Choose Image…'),
+            });
+            const clearLogoButton = new Gtk.Button({
+                label: _('Clear'),
+            });
+
+            chooseLogoButton.connect('clicked', () => {
+                chooseStationLogoFile(dialog, path => {
+                    pendingLogoPath = path;
+                    clearLogoOnSave = false;
+                    logoUrlEntry.text = path;
+                    applyStationLogo(logoPreview, path);
+                });
+            });
+
+            clearLogoButton.connect('clicked', () => {
+                pendingLogoPath = null;
+                clearLogoOnSave = true;
+                logoUrlEntry.text = '';
+                applyStationLogo(logoPreview, '');
+            });
+
+            const logoButtons = new Gtk.Box({
+                orientation: Gtk.Orientation.HORIZONTAL,
+                spacing: 8,
+                halign: Gtk.Align.CENTER,
+            });
+            logoButtons.append(chooseLogoButton);
+            logoButtons.append(clearLogoButton);
+
+            const logoBox = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 8,
+                halign: Gtk.Align.CENTER,
+            });
+            logoBox.append(logoPreview);
+            logoBox.append(logoButtons);
+
             const box = new Gtk.Box({
                 orientation: Gtk.Orientation.VERTICAL,
                 spacing: 12,
                 margin_top: 20,
                 margin_bottom: 20,
             });
+            box.append(logoBox);
             box.append(nameEntry);
             box.append(urlEntry);
+            box.append(logoUrlEntry);
 
             dialog.set_extra_child(box);
 
@@ -244,6 +549,7 @@ const SavedStationsPage = GObject.registerClass(
                 if (response === 'save') {
                     const newName = nameEntry.text?.trim();
                     const newUrl = urlEntry.text?.trim();
+                    const newLogo = logoUrlEntry.text?.trim() || '';
 
                     if (!newName) {
                         return;
@@ -257,8 +563,18 @@ const SavedStationsPage = GObject.registerClass(
                         return;
                     }
 
+                    if (!pendingLogoPath && newLogo && !validateLogoUrl(newLogo)) {
+                        return;
+                    }
+
                     station.name = newName;
                     station.url = newUrl;
+                    station.favicon = resolveFaviconForSave({
+                        uuid: station.uuid,
+                        pendingPath: pendingLogoPath,
+                        urlText: newLogo,
+                        clearFlag: clearLogoOnSave,
+                    });
                     this._stations = saveStations(this._stations);
                     this._refreshSavedGroup();
                     if (this._refreshCallback) {
@@ -288,102 +604,6 @@ const SavedStationsPage = GObject.registerClass(
 
     });
 
-class StationPreviewPlayer {
-    constructor(settings) {
-        this._settings = settings;
-        this._player = null;
-        this._busHandlerId = null;
-        this._currentUuid = null;
-        this._onStateChange = null;
-        this._onError = null;
-    }
-
-    _initGst() {
-        if (!Gst.is_initialized())
-            Gst.init(null);
-    }
-
-    play(station, onStateChange, onError) {
-        const uuid = station.stationuuid || station.uuid;
-        const uri = station.url_resolved || station.url;
-
-        if (this._currentUuid === uuid) {
-            this.stop();
-            return;
-        }
-
-        this.stop();
-
-        if (!uri) {
-            onError?.(_('No valid stream URL found for this station.'));
-            return;
-        }
-
-        this._initGst();
-
-        this._currentUuid = uuid;
-        this._onStateChange = onStateChange;
-        this._onError = onError;
-
-        if (!this._player) {
-            this._player = Gst.ElementFactory.make('playbin', 'station-preview-player');
-            if (!this._player) {
-                this.stop();
-                onError?.(_('GStreamer playbin plugin missing.'));
-                return;
-            }
-            const bus = this._player.get_bus();
-            bus.add_signal_watch();
-            this._busHandlerId = bus.connect('message', (_bus, message) => {
-                if (message.type === Gst.MessageType.ERROR) {
-                    const [err] = message.parse_error();
-                    console.debug('Preview player error:', err.message);
-                    const cb = this._onError;
-                    this.stop();
-                    cb?.(_('Could not play station preview: %s').format(err.message));
-                } else if (message.type === Gst.MessageType.EOS) {
-                    this.stop();
-                }
-            });
-        }
-
-        const volume = (this._settings?.get_int('volume') ?? 100) / 100.0;
-        this._player.set_property('volume', volume);
-        this._player.set_property('uri', uri);
-        this._player.set_state(Gst.State.PLAYING);
-
-        this._onStateChange?.(true);
-    }
-
-    stop() {
-        if (this._player) {
-            this._player.set_state(Gst.State.NULL);
-        }
-        if (this._onStateChange) {
-            this._onStateChange(false);
-            this._onStateChange = null;
-        }
-        this._onError = null;
-        this._currentUuid = null;
-    }
-
-    destroy() {
-        this.stop();
-        if (this._player) {
-            if (this._busHandlerId) {
-                const bus = this._player.get_bus();
-                bus.disconnect(this._busHandlerId);
-                this._busHandlerId = null;
-            }
-            this._player = null;
-        }
-    }
-
-    get currentUuid() {
-        return this._currentUuid;
-    }
-}
-
 const AddStationsPage = GObject.registerClass(
     class AddStationsPage extends Adw.PreferencesPage {
         _init(stations, refreshCallback, settings, window = null) {
@@ -397,7 +617,7 @@ const AddStationsPage = GObject.registerClass(
             this._stations = stations;
             this._refreshCallback = refreshCallback;
             this._window = window;
-            this._previewPlayer = new StationPreviewPlayer(settings);
+            this._previewPlayer = new SimpleGstPlayer(settings, _);
             this._activePreviewButton = null;
             this._searching = false;
             this._searchDebounceTimer = null;
@@ -459,7 +679,7 @@ const AddStationsPage = GObject.registerClass(
 
             this._manualGroup = new Adw.PreferencesGroup({
                 title: _('Add station manually'),
-                description: _('Enter a station name and URL to add it directly.'),
+                description: _('Enter a station name and URL to add it directly. You can also set a custom logo.'),
             });
             this._manualGroup.set_margin_top(24);
             this.add(this._manualGroup);
@@ -473,6 +693,38 @@ const AddStationsPage = GObject.registerClass(
                 title: _('Stream URL'),
             });
             this._manualGroup.add(this._manualUrlRow);
+
+            this._manualLogoPath = null;
+            this._manualLogoPreview = new Gtk.Image({
+                icon_name: 'audio-x-generic-symbolic',
+                pixel_size: 32,
+            });
+
+            this._manualLogoRow = new Adw.EntryRow({
+                title: _('Logo URL (optional)'),
+            });
+            this._manualLogoRow.connect('changed', () => {
+                this._manualLogoPath = null;
+                applyStationLogo(this._manualLogoPreview, this._manualLogoRow.text?.trim());
+            });
+            this._manualLogoRow.add_prefix(this._manualLogoPreview);
+
+            const chooseManualLogoButton = new Gtk.Button({
+                icon_name: 'document-open-symbolic',
+                tooltip_text: _('Choose Image…'),
+                valign: Gtk.Align.CENTER,
+                has_frame: false,
+            });
+            chooseManualLogoButton.connect('clicked', () => {
+                const window = this.get_root();
+                chooseStationLogoFile(window instanceof Gtk.Window ? window : null, path => {
+                    this._manualLogoPath = path;
+                    this._manualLogoRow.text = path;
+                    applyStationLogo(this._manualLogoPreview, path);
+                });
+            });
+            this._manualLogoRow.add_suffix(chooseManualLogoButton);
+            this._manualGroup.add(this._manualLogoRow);
 
             this._manualAddButton = new Gtk.Button({
                 label: _('Add Station'),
@@ -568,14 +820,7 @@ const AddStationsPage = GObject.registerClass(
         }
 
         _showToast(title, timeout = 3) {
-            const window = this._window || this.get_root();
-            if (window && window.add_toast) {
-                const toast = new Adw.Toast({
-                    title: title,
-                    timeout: timeout,
-                });
-                window.add_toast(toast);
-            }
+            showPrefsToast(this._window || this.get_root(), title, timeout);
         }
 
         _togglePreview(station, previewButton) {
@@ -746,28 +991,12 @@ const AddStationsPage = GObject.registerClass(
             const isNewlyAdded = this._newlyAddedStations.has(stationUuid);
 
             if (!isNewlyAdded) {
-                const dialog = new Adw.MessageDialog({
-                    heading: _('Remove Station?'),
-                    body: _('Are you sure you want to remove "%s"?').format(GLib.markup_escape_text(stationDisplayName(savedStation), -1)),
-                    close_response: 'cancel',
-                    modal: true,
-                });
-
-                dialog.add_response('cancel', _('Cancel'));
-                dialog.add_response('remove', _('Remove'));
-                dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE);
-
-                dialog.connect('response', (dialog, response) => {
-                    if (response === 'remove') {
-                        this._performRemoval(stationUuid, savedStation, station);
-                    }
-                });
-
                 const window = this.get_root();
-                if (window && window instanceof Gtk.Window) {
-                    dialog.set_transient_for(window);
-                }
-                dialog.present();
+                confirmRemoveStation(
+                    window instanceof Gtk.Window ? window : null,
+                    stationDisplayName(savedStation),
+                    () => this._performRemoval(stationUuid, savedStation, station)
+                );
             } else {
                 this._performRemoval(stationUuid, savedStation, station);
             }
@@ -839,6 +1068,7 @@ const AddStationsPage = GObject.registerClass(
         _saveManualStation() {
             const name = this._manualNameRow.text?.trim();
             const url = this._manualUrlRow.text?.trim();
+            const logoInput = this._manualLogoRow.text?.trim() || '';
 
             if (!name) {
                 return;
@@ -852,16 +1082,29 @@ const AddStationsPage = GObject.registerClass(
                 return;
             }
 
+            if (logoInput && !this._manualLogoPath && !validateLogoUrl(logoInput)) {
+                return;
+            }
+
             const entry = createManualStation(name, url);
 
             if (this._stations.some(saved => saved.url === entry.url)) {
                 return;
             }
 
+            entry.favicon = resolveFaviconForSave({
+                uuid: entry.uuid,
+                pendingPath: this._manualLogoPath,
+                urlText: logoInput,
+            });
+
             this._stations.push(entry);
             this._stations = saveStations(this._stations);
             this._manualNameRow.text = '';
             this._manualUrlRow.text = '';
+            this._manualLogoRow.text = '';
+            this._manualLogoPath = null;
+            applyStationLogo(this._manualLogoPreview, '');
             if (this._refreshCallback) {
                 this._refreshCallback(this._stations);
             }
@@ -905,11 +1148,7 @@ const RecordingsPage = GObject.registerClass(
         }
 
         _showToast(title, timeout = 3) {
-            if (!this._window)
-                return;
-
-            const toast = new Adw.Toast({ title, timeout });
-            this._window.add_toast(toast);
+            showPrefsToast(this._window || this.get_root(), title, timeout);
         }
 
         _clearContentRows() {
@@ -1055,24 +1294,11 @@ const RecordingsPage = GObject.registerClass(
         }
 
         _suggestedSessionFilename(session) {
-            const format = session.format || 'mp3';
-            const stationPart = sanitizeRecordingFilename(session.stationName);
-            const datePart = session.startedAt
-                ? GLib.DateTime.new_from_unix_local(Math.floor(session.startedAt / 1000)).format('%Y-%m-%d %H-%M')
-                : '';
-
-            return datePart
-                ? `${stationPart} - ${datePart}.${format}`
-                : `${stationPart}.${format}`;
+            return `${suggestedSessionBasename(session)}.${session.format || 'mp3'}`;
         }
 
         _suggestedSessionFolderName(session) {
-            const stationPart = sanitizeRecordingFilename(session.stationName);
-            const datePart = session.startedAt
-                ? GLib.DateTime.new_from_unix_local(Math.floor(session.startedAt / 1000)).format('%Y-%m-%d %H-%M')
-                : '';
-
-            return datePart ? `${stationPart} - ${datePart}` : stationPart;
+            return suggestedSessionBasename(session);
         }
 
         _saveSession(session) {
@@ -1089,41 +1315,20 @@ const RecordingsPage = GObject.registerClass(
                 return;
             }
 
+            const window = this.get_root();
+            const parent = window instanceof Gtk.Window ? window : null;
+
             if (trackFiles.length === 1) {
-                const fileChooser = new Gtk.FileChooserNative({
-                    title: _('Save track'),
-                    action: Gtk.FileChooserAction.SAVE,
-                    accept_label: _('Save'),
-                });
-                fileChooser.set_current_name(this._suggestedSessionFilename(session));
-
-                fileChooser.connect('response', (dialog, response) => {
-                    if (response !== Gtk.ResponseType.ACCEPT)
-                        return;
-
-                    const destFile = fileChooser.get_file();
-                    if (!destFile)
-                        return;
-
-                    try {
-                        Gio.File.new_for_path(trackFiles[0].sourcePath).copy(
-                            destFile,
-                            Gio.FileCopyFlags.OVERWRITE,
-                            null,
-                            null
-                        );
-                        this._showToast(_('Session saved successfully'));
-                    } catch (error) {
+                exportRecordingFile({
+                    parent,
+                    sourcePath: trackFiles[0].sourcePath,
+                    suggestedName: this._suggestedSessionFilename(session),
+                    onSuccess: () => this._showToast(_('Session saved successfully')),
+                    onError: error => {
                         logError(error, 'Failed to save recording session');
                         this._showToast(_('Failed to save session'));
-                    }
+                    },
                 });
-
-                const window = this.get_root();
-                if (window && window instanceof Gtk.Window)
-                    fileChooser.set_transient_for(window);
-
-                fileChooser.show();
                 return;
             }
 
@@ -1133,7 +1338,7 @@ const RecordingsPage = GObject.registerClass(
                 accept_label: _('Select'),
             });
 
-            fileChooser.connect('response', (dialog, response) => {
+            fileChooser.connect('response', (_dialog, response) => {
                 if (response !== Gtk.ResponseType.ACCEPT)
                     return;
 
@@ -1162,9 +1367,8 @@ const RecordingsPage = GObject.registerClass(
                 }
             });
 
-            const window = this.get_root();
-            if (window && window instanceof Gtk.Window)
-                fileChooser.set_transient_for(window);
+            if (parent)
+                fileChooser.set_transient_for(parent);
 
             fileChooser.show();
         }
@@ -1176,43 +1380,17 @@ const RecordingsPage = GObject.registerClass(
                 return;
             }
 
-            const suggestedName = track.filename || `${track.title}.${session.format || 'mp3'}`;
-
-            const fileChooser = new Gtk.FileChooserNative({
-                title: _('Save track'),
-                action: Gtk.FileChooserAction.SAVE,
-                accept_label: _('Save'),
-            });
-            fileChooser.set_current_name(suggestedName);
-
-            fileChooser.connect('response', (dialog, response) => {
-                if (response !== Gtk.ResponseType.ACCEPT)
-                    return;
-
-                const destFile = fileChooser.get_file();
-                if (!destFile)
-                    return;
-
-                try {
-                    const sourceFile = Gio.File.new_for_path(sourcePath);
-                    sourceFile.copy(
-                        destFile,
-                        Gio.FileCopyFlags.OVERWRITE,
-                        null,
-                        null
-                    );
-                    this._showToast(_('Track saved successfully'));
-                } catch (error) {
+            const window = this.get_root();
+            exportRecordingFile({
+                parent: window instanceof Gtk.Window ? window : null,
+                sourcePath,
+                suggestedName: track.filename || `${track.title}.${session.format || 'mp3'}`,
+                onSuccess: () => this._showToast(_('Track saved successfully')),
+                onError: error => {
                     logError(error, 'Failed to save track');
                     this._showToast(_('Failed to save track'));
-                }
+                },
             });
-
-            const window = this.get_root();
-            if (window && window instanceof Gtk.Window)
-                fileChooser.set_transient_for(window);
-
-            fileChooser.show();
         }
     });
 
@@ -1414,13 +1592,7 @@ const GeneralSettingsPage = GObject.registerClass(
         }
 
         _showToast(title, timeout = 3) {
-            if (this._window) {
-                const toast = new Adw.Toast({
-                    title: title,
-                    timeout: timeout,
-                });
-                this._window.add_toast(toast);
-            }
+            showPrefsToast(this._window || this.get_root(), title, timeout);
         }
 
         _exportStations() {

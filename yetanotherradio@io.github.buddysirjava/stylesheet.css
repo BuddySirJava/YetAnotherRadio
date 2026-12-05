@@ -43,10 +43,6 @@
     max-height: 1.2em;
 }
 
-.yetanotherradio-station-row {
-    spacing: 8px;
-}
-
 .metadata-bottom-row {
     spacing: 8px;
     padding-top: 2px;
@@ -87,8 +83,20 @@ preferencespage preferencesgroup actionrow {
     cursor: default;
 }
 
-.popup-menu-item.yetanotherradio-current-station {
-    opacity: 0.5;
+.popup-menu-item.yetanotherradio-current-station StLabel {
+    opacity: 0.55;
+}
+
+.popup-menu-item.yetanotherradio-current-station StIcon {
+    opacity: 0.55;
+}
+
+.popup-menu-item.yetanotherradio-folder-child {
+    padding-left: 28px;
+}
+
+.popup-menu-item.yetanotherradio-folder-row {
+    font-weight: 600;
 }
 
 .yetanotherradio-scroll-view {
