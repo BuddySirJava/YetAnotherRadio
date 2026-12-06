@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Yet Another Radio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-25 23:41+0330\n"
+"POT-Creation-Date: 2026-12-05 12:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,518 +17,605 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: yetanotherradio@io.github.buddysirjava/extension.js:22
-#: yetanotherradio@io.github.buddysirjava/extension.js:71
-#: yetanotherradio@io.github.buddysirjava/extension.js:323
+#: yetanotherradio@io.github.buddysirjava/extension.js:32
+#: yetanotherradio@io.github.buddysirjava/extension.js:82
+#: yetanotherradio@io.github.buddysirjava/extension.js:409
 #: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:72
 msgid "Yet Another Radio"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/extension.js:71
+#: yetanotherradio@io.github.buddysirjava/extension.js:82
 msgid "No station played yet."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/extension.js:125
+#: yetanotherradio@io.github.buddysirjava/extension.js:133
 msgid "Open preferences"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/extension.js:129
+#: yetanotherradio@io.github.buddysirjava/extension.js:137
 msgid "Use preferences to add stations."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/extension.js:324
+#: yetanotherradio@io.github.buddysirjava/extension.js:410
 msgid "Could not open preferences."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:37
-msgid "Saved Stations"
+#: yetanotherradio@io.github.buddysirjava/gstHelpers.js:35
+msgid "No valid stream URL found for this station."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:45
-msgid "Saved stations"
+#: yetanotherradio@io.github.buddysirjava/gstHelpers.js:49
+msgid "GStreamer playbin plugin missing."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:46
-msgid "These stations appear in the panel indicator menu."
+#: yetanotherradio@io.github.buddysirjava/gstHelpers.js:60
+#, javascript-format
+msgid "Could not play station preview: %s"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:74
-msgid "No stations saved yet."
+#: yetanotherradio@io.github.buddysirjava/prefs.js:56
+msgid "Choose Station Logo"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:75
-msgid "Use the Add Stations tab to add some."
+#: yetanotherradio@io.github.buddysirjava/prefs.js:58
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1338
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1559
+msgid "Select"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:125
-msgid "Edit"
+#: yetanotherradio@io.github.buddysirjava/prefs.js:62
+msgid "Images"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:133
-msgid "Remove from favorites"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:133
-msgid "Add to favorites"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:141
-#: yetanotherradio@io.github.buddysirjava/prefs.js:188
-#: yetanotherradio@io.github.buddysirjava/prefs.js:587
-msgid "Remove"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:181
-#: yetanotherradio@io.github.buddysirjava/prefs.js:580
+#: yetanotherradio@io.github.buddysirjava/prefs.js:96
 msgid "Remove Station?"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:182
-#: yetanotherradio@io.github.buddysirjava/prefs.js:581
+#: yetanotherradio@io.github.buddysirjava/prefs.js:97
 #, javascript-format
 msgid "Are you sure you want to remove \"%s\"?"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:187
-#: yetanotherradio@io.github.buddysirjava/prefs.js:238
-#: yetanotherradio@io.github.buddysirjava/prefs.js:586
-#: yetanotherradio@io.github.buddysirjava/prefs.js:870
+#: yetanotherradio@io.github.buddysirjava/prefs.js:102
+#: yetanotherradio@io.github.buddysirjava/prefs.js:384
+#: yetanotherradio@io.github.buddysirjava/prefs.js:418
+#: yetanotherradio@io.github.buddysirjava/prefs.js:544
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1271
 msgid "Cancel"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:211
-msgid "Edit Station"
+#: yetanotherradio@io.github.buddysirjava/prefs.js:103
+#: yetanotherradio@io.github.buddysirjava/prefs.js:351
+#: yetanotherradio@io.github.buddysirjava/prefs.js:419
+msgid "Remove"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:212
-msgid "Edit station details"
+#: yetanotherradio@io.github.buddysirjava/prefs.js:126
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1249
+msgid "Save track"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:219
-#: yetanotherradio@io.github.buddysirjava/prefs.js:368
-msgid "Station name"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:224
-#: yetanotherradio@io.github.buddysirjava/prefs.js:373
-msgid "Stream URL"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:239
-#: yetanotherradio@io.github.buddysirjava/prefs.js:934
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1022
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1281
+#: yetanotherradio@io.github.buddysirjava/prefs.js:128
+#: yetanotherradio@io.github.buddysirjava/prefs.js:385
+#: yetanotherradio@io.github.buddysirjava/prefs.js:545
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1604
 msgid "Save"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:294
+#: yetanotherradio@io.github.buddysirjava/prefs.js:163
+msgid "Saved Stations"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:171
+msgid "Saved stations"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:172
+msgid ""
+"These stations appear in the panel indicator menu. Drag stations onto a "
+"folder to organize them."
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:177
+#: yetanotherradio@io.github.buddysirjava/prefs.js:205
+#: yetanotherradio@io.github.buddysirjava/prefs.js:260
+#: yetanotherradio@io.github.buddysirjava/prefs.js:412
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:153
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:967
+msgid "New Folder"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:221
+msgid "No stations saved yet."
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:222
+msgid "Use the Add Stations tab to add some, or create a folder."
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:261
+#, javascript-format
+msgid "%d station(s)"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:285
+msgid "Rename"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:293
+msgid "Remove Folder"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:335
+msgid "Edit"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:343
+msgid "Remove from favorites"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:343
+msgid "Add to favorites"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:372
+msgid "Rename Folder"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:373
+msgid "Enter a name for this folder"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:380
+msgid "Folder name"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:410
+msgid "Remove Folder?"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:411
+#, javascript-format
+msgid "Remove \"%s\"? Stations inside will be moved back to the top level."
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:457
+msgid "Edit Station"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:458
+msgid "Edit station details"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:465
+#: yetanotherradio@io.github.buddysirjava/prefs.js:688
+msgid "Station name"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:470
+#: yetanotherradio@io.github.buddysirjava/prefs.js:693
+msgid "Stream URL"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:484
+msgid "Logo URL or leave empty"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:493
+#: yetanotherradio@io.github.buddysirjava/prefs.js:714
+msgid "Choose Image…"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:496
+msgid "Clear"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:611
 msgid "Add Stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:307
+#: yetanotherradio@io.github.buddysirjava/prefs.js:627
 msgid "Search stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:308
+#: yetanotherradio@io.github.buddysirjava/prefs.js:628
 msgid "Search the Radio Browser network and save stations."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:313
+#: yetanotherradio@io.github.buddysirjava/prefs.js:633
 msgid "Search query"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:338
+#: yetanotherradio@io.github.buddysirjava/prefs.js:658
 msgid "Search"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:352
+#: yetanotherradio@io.github.buddysirjava/prefs.js:672
 msgid "Search results"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:361
+#: yetanotherradio@io.github.buddysirjava/prefs.js:681
 msgid "Add station manually"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:362
-msgid "Enter a station name and URL to add it directly."
+#: yetanotherradio@io.github.buddysirjava/prefs.js:682
+msgid ""
+"Enter a station name and URL to add it directly. You can also set a custom "
+"logo."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:378
+#: yetanotherradio@io.github.buddysirjava/prefs.js:704
+msgid "Logo URL (optional)"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:730
 msgid "Add Station"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:480
-#: yetanotherradio@io.github.buddysirjava/prefs.js:556
-#: yetanotherradio@io.github.buddysirjava/prefs.js:651
+#: yetanotherradio@io.github.buddysirjava/prefs.js:835
+#: yetanotherradio@io.github.buddysirjava/prefs.js:848
+#: yetanotherradio@io.github.buddysirjava/prefs.js:855
+#: yetanotherradio@io.github.buddysirjava/prefs.js:880
+msgid "Preview station"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:845
+#: yetanotherradio@io.github.buddysirjava/prefs.js:880
+msgid "Stop preview"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/prefs.js:890
+#: yetanotherradio@io.github.buddysirjava/prefs.js:971
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1050
 msgid "Remove from saved stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:480
-#: yetanotherradio@io.github.buddysirjava/prefs.js:620
-#: yetanotherradio@io.github.buddysirjava/prefs.js:658
+#: yetanotherradio@io.github.buddysirjava/prefs.js:890
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1019
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1057
 msgid "Add to saved stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:513
+#: yetanotherradio@io.github.buddysirjava/prefs.js:925
 msgid "No stations found."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:709
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1125
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1118
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1465
 msgid "Recordings"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:719
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1128
 msgid "Recorded sessions"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:720
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1129
 msgid ""
 "You can access radio recordings from here. Expand each session to see their "
 "tracks."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:772
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1173
 msgid "No recordings yet."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:773
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1174
 msgid "Use the record button in the panel menu while playing a station."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:795
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1196
 #, javascript-format
 msgid "%s • %s • %d track(s)"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:802
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1203
 msgid "Unknown station"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:818
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1219
 msgid "Save or export session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:827
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1228
 msgid "Delete session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:837
-#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:430
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1238
+#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:445
 #: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:23
-#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:246
+#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:247
 msgid "Unknown title"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:848
-#: yetanotherradio@io.github.buddysirjava/prefs.js:932
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1020
-msgid "Save track"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:864
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1265
 msgid "Delete recording session?"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:865
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1266
 msgid "This will permanently delete all tracks in this session."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:871
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1272
 msgid "Delete"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:880
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1281
 msgid "Recording session deleted"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:884
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1285
 msgid "Failed to delete recording session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:926
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1314
 msgid "No track files found for this session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:953
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1326
 msgid "Session saved successfully"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:956
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1329
 msgid "Failed to save session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:969
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1336
 msgid "Export session tracks"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:971
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1219
-msgid "Select"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:996
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1363
 msgid "Session exported successfully"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:999
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1366
 msgid "Failed to export session"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1013
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1379
 msgid "Track file is missing"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1042
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1388
 msgid "Track saved successfully"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1045
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1391
 msgid "Failed to save track"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1061
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1401
 msgid "General"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1071
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1411
 msgid "General Settings"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1072
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1412
 msgid "Configure general extension behavior."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1077
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1417
 msgid "Show Playing Notification"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1078
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1418
 msgid "Show an on-screen notification when starting playback"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1093
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1433
 msgid "Auto-play Last Station"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1094
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1434
 msgid "Automatically play the last played station when extension is enabled"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1109
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1449
 msgid "MPRIS Integration"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1110
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1450
 msgid "Expose the player over D-Bus so media keys and system controls work"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1126
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1466
 msgid ""
 "Choose where audio tracks are saved. Session metadata is stored separately "
 "in the app data folder."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1131
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1471
 msgid "Recordings folder"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1144
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1484
 msgid "Choose folder"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1152
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1492
 msgid "Use default folder"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1166
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1506
 msgid "Import / Export"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1167
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1507
 msgid "Backup or restore your station list."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1172
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1279
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1512
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1602
 msgid "Export Stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1173
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1513
 msgid "Export your saved stations to a file"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1187
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1319
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1527
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1638
 msgid "Import Stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1188
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1528
 msgid "Import stations from a backup file"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1210
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1550
 #, javascript-format
 msgid "Default: %s"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1217
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1557
 msgid "Choose recordings folder"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1240
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1579
 msgid "Recordings folder updated"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1243
-msgid "Could not save recordings folder setting"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1257
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1591
 msgid "Using default recordings folder"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1260
-msgid "Could not reset recordings folder setting"
-msgstr ""
-
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1297
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1620
 msgid "Stations exported successfully"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1300
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1313
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1623
 msgid "Failed to export stations"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1321
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1640
 msgid "Import"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1334
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1653
 msgid "Invalid file format"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1342
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1661
 msgid "No new stations to import"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1348
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1667
 #, javascript-format
 msgid "Imported %d station(s)"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/prefs.js:1354
+#: yetanotherradio@io.github.buddysirjava/prefs.js:1673
 msgid "Failed to import stations. Invalid file format."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:75
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:69
 msgid "Could not create storage directory. Check file permissions."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:137
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:125
 msgid "Permission denied. Cannot save stations file."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:139
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:127
 #, javascript-format
 msgid "Failed to save stations: %s"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:139
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:492
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:127
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:576
 msgid "Unknown error"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:144
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:132
 msgid "Unnamed station"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:223
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:336
 msgid "Could not create recordings directory. Check file permissions."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:238
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:351
 msgid "Could not create recording sessions index. Check file permissions."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:492
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:576
 #, javascript-format
 msgid "Failed to save recording sessions: %s"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:670
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:718
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:876
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:924
 msgid "Network request timed out. Please check your internet connection."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:672
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:878
 msgid "All radio servers failed to respond. Please try again later."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:674
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:880
 msgid "All radio servers failed to respond."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:729
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:935
 msgid "Resource not found. The server may be unavailable."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:731
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:937
 msgid "Server error. Please try again later."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:733
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:939
 #, javascript-format
 msgid "Request failed with status %s"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/radioUtils.js:740
+#: yetanotherradio@io.github.buddysirjava/radioUtils.js:946
 msgid "Invalid response from server."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:58
+#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:62
 msgid "Copied to clipboard"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:61
+#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:65
 msgid "Track info"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:432
+#: yetanotherradio@io.github.buddysirjava/modules/metadataDisplay.js:447
 msgid "Unknown artist"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:139
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:133
 msgid "GStreamer audio sink plugins missing"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:152
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:146
 msgid "Failed to link playback branch"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:180
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:174
 msgid "GStreamer recording plugins missing"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:203
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:197
 msgid "Failed to link recording branch"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:282
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:276
 msgid "Recording branch unavailable"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:373
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:357
 msgid "Could not play the selected station."
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:377
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:425
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:361
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:408
 msgid "Playback error"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:436
+#: yetanotherradio@io.github.buddysirjava/modules/playbackManager.js:419
 #, javascript-format
 msgid "Playing %s"
 msgstr ""
@@ -550,12 +637,17 @@ msgstr ""
 msgid "Failed to start recording branch"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:279
+#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:280
 msgid "Failed to rotate recording track"
 msgstr ""
 
-#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:284
+#: yetanotherradio@io.github.buddysirjava/modules/recordingManager.js:285
 msgid "Failed to set recording output path"
+msgstr ""
+
+#: yetanotherradio@io.github.buddysirjava/modules/stationMenu.js:56
+#: yetanotherradio@io.github.buddysirjava/modules/stationMenu.js:57
+msgid "Folder"
 msgstr ""
 
 #: yetanotherradio@io.github.buddysirjava/schemas/org.gnome.shell.extensions.yetanotherradio.gschema.xml:6
